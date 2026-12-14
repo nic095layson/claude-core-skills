@@ -41,8 +41,9 @@ class CorrectionsRate(unittest.TestCase):
         j = json.loads(r.stdout)
         self.assertEqual(j["rows"], 6)
         self.assertEqual(j["unparsed"], 1)                       # the malformed row is counted, never dropped
-        self.assertEqual(j["weeks"]["2026-W46"], {"total": 5, "owner_caught": 2, "session_caught": 3})
-        self.assertEqual(j["weeks"]["2026-W47"], {"total": 1, "owner_caught": 0, "session_caught": 1})
+        # rewritten 2026-12-14 (Unit 1, D-U1a): five-column rows are now also counted as inferred
+        self.assertEqual(j["weeks"]["2026-W46"], {"total": 5, "owner_caught": 2, "session_caught": 3, "auditor_caught": 0, "inferred": 5})
+        self.assertEqual(j["weeks"]["2026-W47"], {"total": 1, "owner_caught": 0, "session_caught": 1, "auditor_caught": 0, "inferred": 1})
 
     def test_missing_or_empty_log_is_zero_not_an_error(self):
         for p in ("/nonexistent/corrections-log.md", self.log("# Corrections log\n")):
@@ -56,7 +57,8 @@ class CorrectionsRate(unittest.TestCase):
 
     def test_a_pipe_inside_a_cell_does_not_shift_who_caught_it(self):
         # refutation pass 2026-11-12: `a | b` in the second cell moved "The owner saw it" out of column 4
-        p = self.log("| Date | a | b | c | d |\n|---|---|---|---|---|\n| 2026-11-12 | used `a | b` here | x | The owner saw it | y |\n")
+        # header rewritten 2026-12-14 (Unit 1, OS-5): cells are read by header name, so the header must name them
+        p = self.log(OLD_HEAD + "| 2026-11-12 | used `a | b` here | x | The owner saw it | y |\n")
         j = json.loads(run("python3", self.S, p, "--json").stdout)
         self.assertEqual(j["weeks"]["2026-W46"]["owner_caught"], 1)
 
@@ -75,7 +77,8 @@ class StaleRules(unittest.TestCase):
 
     def test_old_marker_listed_fresh_marker_not(self):
         today = datetime.date(2026, 11, 12)
-        d = self.tree("- Authored 2026-08-03; UNMEASURED — candidate.\n- Reworded %s and is **UNMEASURED**.\n- Measured 2026-07-11, 4/4.\n" % today)
+        # blank lines added 2026-12-14 (Unit 1, D-U1b): one paragraph is one rule, so three rules need three paragraphs
+        d = self.tree("- Authored 2026-08-03; UNMEASURED — candidate.\n\n- Reworded %s and is **UNMEASURED**.\n\n- Measured 2026-07-11, 4/4.\n" % today)
         r = run("python3", self.S, "--root", d, "--today", str(today), "--json")
         self.assertEqual(r.returncode, 0, r.stderr)
         j = json.loads(r.stdout)
@@ -90,7 +93,7 @@ class StaleRules(unittest.TestCase):
     def test_runs_on_this_repository(self):
         r = run("python3", self.S, "--root", REPO, "--today", "2026-11-12")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertRegex(r.stdout, r"STALE RULES: \d+ older than 60 days")
+        self.assertRegex(r.stdout, r"STALE RULES: \d+ rules \(\d+ marker lines\) older than 60 days")  # 2026-12-14, OS-1
 
 
 def _tmpfile(case, text, suffix=".md"):
@@ -205,6 +208,20 @@ class Unit1StaleRules(unittest.TestCase):
         r = run("python3", self.S, "--root", tempfile.mkdtemp(), "--today", "2026-12-14", "--json")
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("no files", (r.stdout + r.stderr).lower())
+
+    def test_U1_9_pins_from_the_mutation_run(self):                               # OS-3: S01, S05, S08, S11, S14 survived
+        d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, ".claude", "skills", "x")); os.makedirs(os.path.join(d, "instructions"))
+        with open(os.path.join(d, ".claude", "skills", "x", "SKILL.md"), "w") as f:
+            f.write("Title.\n\nWritten 2026-10-15, a *candidate* idea.\n\nWritten 2026-08-01.\nStatus: UNMEASURED.\n")
+        with open(os.path.join(d, "instructions", "block.md"), "w") as f:
+            f.write("Written 2026-09-01. UNMEASURED.\n")
+        r = run("python3", self.S, "--root", d, "--today", "2026-12-14", "--json")
+        j = json.loads(r.stdout)
+        # 2026-10-15 is exactly 60 days before 2026-12-14: not stale (S05); *candidate* is still a marker (S01)
+        self.assertEqual(j["fresh"], 1)
+        self.assertEqual([(x["file"], x["line"], x["date"]) for x in j["stale"]],      # oldest first (S08), line from 1 (S11)
+                         [(os.path.join(".claude", "skills", "x", "SKILL.md"), 6, "2026-08-01"),
+                          (os.path.join("instructions", "block.md"), 1, "2026-09-01")])    # instructions scanned (S14)
 
     def test_U1_10_the_description_says_what_is_counted(self):                    # CA-5
         doc = open(self.S, encoding="utf-8").read().split('"""')[1]

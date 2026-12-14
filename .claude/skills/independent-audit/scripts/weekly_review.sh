@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # weekly_review.sh LIBRARY_DIR [PROJECT_DIR ...] — the read-only evidence pack for the weekly improvement run.
 # Prints three sections and changes nothing: (1) corrections per week for each project that keeps a log,
-# (2) the hook registry check, (3) rules still unmeasured after 60 days. The run that calls this hands the
+# (2) the hook registry check, (3) rules (paragraphs) still unmeasured after 60 days. The run that calls this hands the
 # output to ONE fresh-context auditor (auditor-brief.md) and opens one draft PR of proposals; it never merges.
 set -u
 LIB="${1:?library dir}"; shift || true
@@ -16,6 +16,6 @@ for P in "$LIB" "$@"; do
 done
 echo "== 2. Hook registry (hand-set values registered and unchanged)"
 ( cd "$LIB" && python3 .claude/skills/red-team/scripts/registry_check.py --root . 2>&1 | tail -3 )
-echo "== 3. Stale rules (unmeasured for more than 60 days)"
+echo "== 3. Stale rules (paragraphs marked UNMEASURED or candidate, dated by their first date, older than 60 days)"
 python3 "$S/stale_rules.py" --root "$LIB" | head -40
 exit 0
