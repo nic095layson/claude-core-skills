@@ -1,0 +1,10 @@
+== selftest: reminders + session-doctrine (no jq reachable) ==
+  ok   plan-gate-first-write-reminder.sh first write, session s1 — fire
+  ok   plan-gate-first-write-reminder.sh second write, same session — silent
+  ok   plan-gate-first-write-reminder.sh first write, DIFFERENT session s2 — fire
+  ok   scope-fence-reminder.sh first write, session s1 — fire
+  ok   scope-fence-reminder.sh second write, same session — silent
+  ok   scope-fence-reminder.sh first write, DIFFERENT session s2 — fire
+  ok   session-doctrine compact emits the protocol — fire
+  FAIL session-doctrine compact left a sentinel in place
+== 7 passed, 1 failed ==

@@ -1,0 +1,20 @@
+== fantasy-basketball-2026-27
+rt18_ctl-plain-option                                    | B2 2026-12-18 control  | allow              | allow              | pass
+rt18_pin-refusal-explains-the-plain-option-rule          | B2 2026-12-18 pin      | deny +hint         | deny +hint         | pass
+== 1449 cases: 1449 pass, 0 fail ==
+  ok   gate: stop_hook_active -> ALLOW (loop-safe)
+== 45 passed, 0 failed ==
+  ok   t13-receipt-beside-claim — ALLOW
+== 15 passed, 0 failed ==
+  FAIL session-doctrine compact left a sentinel in place
+== 7 passed, 1 failed ==
+== yahoo-fantasy-basketball
+d4b_ctl-pr-word-in-a-bracket                             | D4 follow-up control   | allow              | allow              | pass
+d4b_pin-other-word-in-a-label-bracket                    | D4 follow-up pin       | deny [merge-word]  | deny[merge-word]   | pass
+== 1445 cases: 1445 pass, 0 fail ==
+  ok   gate: stop_hook_active -> ALLOW (loop-safe)
+== 45 passed, 0 failed ==
+  ok   t13-receipt-beside-claim — ALLOW
+== 15 passed, 0 failed ==
+  FAIL session-doctrine compact left a sentinel in place
+== 7 passed, 1 failed ==
