@@ -128,6 +128,26 @@ if git rev-parse --verify -q origin/main >/dev/null; then
   [ "$r" -eq 0 ] && ok "no files renamed vs merge-base" || bad "$r files renamed vs merge-base"
   behind=$(git rev-list --count HEAD..origin/main 2>/dev/null)
   [ "$behind" -eq 0 ] && ok "branch is current with origin/main" || bad "branch is BEHIND origin/main by $behind commit(s) — merge main before trusting this run"
+  # Model names in this branch's commit messages (system test 2026-12-23, finding 4; doctrine rule 6). The same
+  # pattern as the pre-tool check (hooks/turngate.py MODEL_NAME_RX). A commit already pushed is not rewritten: it
+  # is acknowledged by its full hash in .guard-acknowledged-model-names instead, like a deletion.
+  MN=$(git log --format='%H%x1f%B%x1e' "$base"..HEAD 2>/dev/null | python3 -c '
+import re, sys
+sys.path.insert(0, "hooks"); sys.dont_write_bytecode = True
+from turngate import MODEL_NAME_RX
+ack = set()
+try:
+    ack = set(l.split()[0] for l in open(".guard-acknowledged-model-names") if l.strip() and not l.startswith("#"))
+except OSError:
+    pass
+for rec in sys.stdin.read().split("\x1e"):
+    if "\x1f" in rec:
+        sha, body = rec.strip().split("\x1f", 1)
+        if MODEL_NAME_RX.search(body) and sha not in ack:
+            print(sha[:10])
+' 2>&1)
+  if [ -z "$MN" ]; then ok "commits on this branch name no model (or are acknowledged in .guard-acknowledged-model-names)"
+  else bad "commit message(s) on this branch name a model (doctrine rule 6):"; for c in $MN; do echo "        $c"; done; fi
 fi
 
 # --- 7. JSON + shell validity --------------------------------------------

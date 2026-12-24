@@ -51,6 +51,13 @@ REASON_F1_PLAN_LATE = (" The plan comes after the action this time: say so plain
 REASON_F1_COMPACTION = (" The governors were loaded before a compaction; what a compaction carries over does not "
                         "count, so they must be loaded again before the next commit, push or merge.")
 REASON_F1_ANY_PROMPT = " This applies however short the owner's message was ('continue', 'proceed')."
+REASON_NAMED_SKILL = ("GOV-ENFORCE: the owner's message names a skill (%s) and you finished WITHOUT loading it. Load %s "
+                      "with the Skill tool now and follow it, or say in one line why another skill fits better and load "
+                      "that one (owner rule 5: a skill the owner names is used).")
+REASON_CARD = ("GOV-ENFORCE: DECISION-CARD. Your closing text asks the owner a question (\"%s\") and no card ran in this "
+               "turn. Owner rule 4: a decision for the owner goes on a clickable card (AskUserQuestion), 2-4 options, the "
+               "recommended one first and marked (Recommended); a default is not an exemption. If it is not a decision for "
+               "the owner, end the reply without the question.")
 REASON_PROMPT_CLASS = ("GOV-ENFORCE: this is governed work (%s) and you finished WITHOUT loading %s. Load %s with the "
                        "Skill tool now, follow its procedure, and revise your answer before finishing. Only a load "
                        "with the Skill tool in this turn counts (one made earlier in this turn counts, also before a "
@@ -144,6 +151,65 @@ def prompt_class_rule(turngate, govclass, model, data, active):
     return block(REASON_PROMPT_CLASS % (", ".join(sorted(needed)), "it" if len(needed) == 1 else "all of it", missing[0]))
 
 
+def named_skill_rule(turngate, govclass, model, data, active):
+    """The owner's trigger words (system test 2026-12-23, finding 2): a prompt of the owner's names a skill and the
+    governance turn loaded none of the skills named. Same allowances as the prompt-class rule."""
+    if not hasattr(govclass, "named_skills") or model.gov_kind != "owner":
+        return None
+    if any(row > model.gov_start for row in model.stops_done + model.idle_wakes):
+        return None
+    named = []
+    for prompt in model.owner_prompts():
+        named += [n for n in govclass.named_skills(prompt) if n not in named]
+    if not named:
+        return None
+    loaded = set()
+    for tid, (i, _k, b, side) in model.uses.items():
+        if i <= model.gov_start or side or b.get("name") != turngate.SKILL_TOOL:
+            continue
+        res = model.results.get(tid)
+        if res is not None and not res[1].get("is_error"):
+            loaded.add(turngate.skill_name(b))
+    if loaded & set(named):
+        return None
+    said = model.prose(model.gov_start, data.get("last_assistant_message"))
+    if model.tools_ran(model.gov_start) == 0 and len("".join(said).strip()) < TRIVIA_MAX_CHARS:
+        return None                         # a short answer with no tool call: the owner's "say so in one line"
+    start = model.stretch_start
+    if active and not model.feedback(start, None, active):
+        return None
+    if len(model.feedback(start, turngate.own_named_skill_block, active)) >= turngate.NAMED_SKILL_MAX_BLOCKS:
+        return None
+    names = " or ".join(named)
+    return block(REASON_NAMED_SKILL % (names, names))
+
+
+def card_rule(turngate, model, data, active):
+    """A decision asked in text at the end of a turn (system test 2026-12-23, finding 1; owner decision D-U2a): the
+    final answer's last paragraph ends with a question mark and no card ran in the stretch. Judged whenever the record
+    holds a message of the owner's, the stops of wake-ups included; a record with none is an unattended run."""
+    if not model.owner_rows:
+        return None
+    start = model.stretch_start
+    last = data.get("last_assistant_message")
+    if not isinstance(last, str) or not last.strip():
+        said = model.prose(start)
+        last = said[-1] if said else ""
+    question = turngate.closing_question(last)
+    if not question:
+        return None
+    for tid, (i, _k, b, side) in model.uses.items():
+        if i > start and not side and b.get("name") == turngate.CARD_TOOL:
+            res = model.results.get(tid)
+            if res is None or not turngate.was_denied(res[1], res[2]):
+                return None
+    if active and not model.feedback(start, None, active):
+        return None
+    if len(model.feedback(start, turngate.own_card_block, active)) >= turngate.CARD_MAX_BLOCKS:
+        return None
+    return block(REASON_CARD % question.replace("\n", " ")[:160])
+
+
 def main():
     data = json.loads(sys.stdin.read())
     if not isinstance(data, dict):
@@ -158,7 +224,9 @@ def main():
     model = turngate.Model(rows)
     active = bool(data.get("stop_hook_active"))
     return (outward_rule(turngate, model, path, active)
-            or prompt_class_rule(turngate, govclass, model, data, active))
+            or prompt_class_rule(turngate, govclass, model, data, active)
+            or named_skill_rule(turngate, govclass, model, data, active)
+            or card_rule(turngate, model, data, active))
 
 
 if __name__ == "__main__":

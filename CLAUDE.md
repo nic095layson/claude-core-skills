@@ -36,6 +36,9 @@ after-run mean anything.
   that the records later showed wrong gets a row; `corrections_rate.py` turns the log into a
   weekly rate. This is the library's one outcome metric: the gates check process, this counts
   results.
+- **Co-author line** (owner decision, 2026-12-23): commits end with `Co-Authored-By: Claude <noreply@anthropic.com>`,
+  never a model name (doctrine rule 6). The pre-tool hook denies a commit message that names a model, and the guard
+  fails on one in this branch's commits unless `.guard-acknowledged-model-names` lists it (pushed history only).
 - **Hand-set values in `hooks/`** are registered in `redteam/constants_registry.json`; the
   guard fails on an unregistered or changed one.
 

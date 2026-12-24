@@ -95,6 +95,14 @@ component paths that leave the plugin root.
   rule (replaced by the rule above), and a hard-coded `/usr/bin/jq` in the two first-write
   reminders inherited from `hooks/` (not fixed here; owner decision in the after-report).
 
+## 0.1.7 (2026-12-23)
+
+The system test's fixes (`results/2026-12-23/unit2-system-test-fixes/`), re-synced byte-identical to `hooks/`: the
+merge gate reads `pulls/N/ccr/auto_merge` as a merge; the owner's trigger words (GAUNTLET, red team, council,
+after-report) order their skill at the prompt and at the Stop gate; a closing question with no card is blocked once;
+a commit message that names a model is denied. `hooks.json` is unchanged. Until this version is uploaded to the
+account, a cloud session with several repositories attached is judged by the version the account serves.
+
 ## 0.1.6 (2026-11-16)
 
 The rebuilt merge gate, Stop gate and receipt gate (`hooks/README.md`; evidence under

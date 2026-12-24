@@ -12,17 +12,26 @@ set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
-NOJQ="$TMPDIR/bin"; mkdir -p "$NOJQ"
+# Every copy of each program on PATH is linked, in PATH order, into bin, bin.2, bin.3: a program that is a stand-in
+# which runs "the next one on PATH" (a cloud session's `rm` is such a wrapper) then still finds the real one
+# (system test 2026-12-23, finding 6: with only the first copy linked, `rm` found nothing and one case failed).
+NOJQ="$TMPDIR/bin"; mkdir -p "$NOJQ" "$TMPDIR/bin.2" "$TMPDIR/bin.3"
 for b in bash python3 rm touch cat dirname mktemp printf; do
-  p=$(command -v "$b" 2>/dev/null) && ln -s "$p" "$NOJQ/$b" 2>/dev/null
+  k=0
+  for p in $(type -ap "$b" 2>/dev/null); do
+    k=$((k+1)); [ "$k" -gt 3 ] && break
+    d="$NOJQ"; [ "$k" -gt 1 ] && d="$TMPDIR/bin.$k"
+    ln -s "$p" "$d/$b" 2>/dev/null
+  done
 done
+NOJQ_PATH="$NOJQ:$TMPDIR/bin.2:$TMPDIR/bin.3"
 PASS=0; FAIL=0
 check() { # <name> <expect fire|silent> <got-output>
   local got; [ -n "$3" ] && got=fire || got=silent
   if [ "$got" = "$2" ]; then echo "  ok   $1 — $got"; PASS=$((PASS+1)); else echo "  FAIL $1 — expected $2, got $got"; FAIL=$((FAIL+1)); fi
 }
 pre() { printf '{"hook_event_name":"PreToolUse","session_id":"%s","tool_name":"Write","tool_input":{"file_path":"/x","content":"y"}}' "$1"; }
-run_nojq() { env -i PATH="$NOJQ" TMPDIR="$TMPDIR" HOME="$HOME" bash "$@" 2>/dev/null; }
+run_nojq() { env -i PATH="$NOJQ_PATH" TMPDIR="$TMPDIR" HOME="$HOME" bash "$@" 2>/dev/null; }
 # A hook that references /usr/bin/jq would still find it here whatever PATH says, so each hook runs
 # as a copy with that absolute path redirected to a nonexistent one — a no-op for a hook that does
 # not hard-code it, and exactly the jq-elsewhere machine of attack M2 for one that does.

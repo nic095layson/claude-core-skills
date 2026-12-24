@@ -2095,10 +2095,10 @@
   },
   {
    "name": "turngate.py:API_MERGE_PATH",
-   "value": "1a1e8e59",
+   "value": "b8703b7a",
    "role": "the API path that merges a pull request",
    "status": "settings",
-   "record": "D3, 2026-11-13: auto-merge and a direct push to a default branch need the same word as a merge; in a scheduled run they are always denied (experiments/hypothesis-2026-11-15-turn-gates-cases.md)",
+   "record": "D3, 2026-11-13: auto-merge and a direct push to a default branch need the same word as a merge; in a scheduled run they are always denied (experiments/hypothesis-2026-11-15-turn-gates-cases.md) | 2026-12-23: pulls/N/ccr/auto_merge added as a merge route (system test finding 3; owner decision D3; M4: every non-read method). experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
    "decision": ""
   },
   {
@@ -2718,10 +2718,10 @@
   },
   {
    "name": "turngate.py:FALLBACK_MERGE_TEXT",
-   "value": "08e91af6",
+   "value": "d24282ea",
    "role": "the texts by which an unreadable shell command is taken for a merge",
    "status": "uncalibrated",
-   "record": "",
+   "record": "2026-12-23: ccr/auto_merge added to the crude screen (system test finding 3). experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
    "decision": "D-TG-1"
   },
   {
@@ -2772,10 +2772,10 @@
   },
   {
    "name": "turngate.py:FALLBACK_MERGE_NUMBER",
-   "value": "81e7657c",
+   "value": "83e10e90",
    "role": "where an unreadable merge command shows its pull request number",
    "status": "uncalibrated",
-   "record": "",
+   "record": "2026-12-23: ccr/auto_merge added (system test finding 3). experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
    "decision": "D-TG-1"
   },
   {
@@ -2978,10 +2978,10 @@
   },
   {
    "name": "turngate.py:REASON_MERGE_WORD",
-   "value": "the owner has not ordered the merge of PR #%d in this turn. Their word is a click on a card (AskUserQuestion) that names #%d and whose chosen option says to merge it, or a plain typed order as the LAST sentence of their message, for example \"Merge #%d\". A wordier message (a condition, a report, a question, more words after the order) and any message typed while you work that is not itself such an order do not count. The word covers only the pull requests named and ends when you stop. Ask with a card whose merge option names #%d, and merge only on that answer.",
+   "value": "the owner has not ordered the merge of PR #%d in this turn. Their word is a click on a card (AskUserQuestion) that names #%d and whose chosen option says to merge it, or a plain typed order as the LAST sentence of their message, for example \"Merge #%d\". A wordier message (a condition, a report, a question, more words after the order) and any message typed while you work that is not itself such an order do not count. The word covers only the pull requests named and ends when you stop. Ask with a card whose merge option names #%d, and merge only on that answer. Write that option as a plain order, \"Merge #%d\" or \"Merge #%d (Recommended)\": any other words in it (a head sha, \"then re-pin\", a condition) make the click read as a hold, so put them in the option's description (kit red-team 2026-12-18 B2, ported 2026-12-23).",
    "role": "text of the denial when the owner's word does not name the pull request",
    "status": "structural",
-   "record": "",
+   "record": "2026-12-23: the plain-order sentence of kit 82b95b9 (red-team 2026-12-18 B2) ported (system test finding 5a). experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
    "decision": ""
   },
   {
@@ -6019,6 +6019,138 @@
    "status": "structural",
    "record": "",
    "decision": ""
+  },
+  {
+   "name": "governance-enforce.py:REASON_CARD",
+   "value": "GOV-ENFORCE: DECISION-CARD. Your closing text asks the owner a question (\"%s\") and no card ran in this turn. Owner rule 4: a decision for the owner goes on a clickable card (AskUserQuestion), 2-4 options, the recommended one first and marked (Recommended); a default is not an exemption. If it is not a decision for the owner, end the reply without the question.",
+   "role": "Stop gate: the closing-question block's text (owner rule 4)",
+   "status": "settings",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/; owner decision D-U2a, card of 2026-12-23",
+   "decision": "D-U2a"
+  },
+  {
+   "name": "governance-enforce.py:REASON_NAMED_SKILL",
+   "value": "GOV-ENFORCE: the owner's message names a skill (%s) and you finished WITHOUT loading it. Load %s with the Skill tool now and follow it, or say in one line why another skill fits better and load that one (owner rule 5: a skill the owner names is used).",
+   "role": "Stop gate: the trigger-word block's text (owner rule 5)",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:CARD_BLOCK_MARK",
+   "value": "DECISION-CARD",
+   "role": "marks the closing-question block in the record",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:CARD_MAX_BLOCKS",
+   "value": 1,
+   "role": "how many times the closing-question rule blocks in one stretch",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/; set equal to PROMPT_CLASS_MAX_BLOCKS",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:NAMED_SKILL_BLOCK_MARK",
+   "value": "names a skill",
+   "role": "marks the trigger-word block in the record",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:NAMED_SKILL_MAX_BLOCKS",
+   "value": 1,
+   "role": "how many times the trigger-word rule blocks in one stretch",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/; set equal to PROMPT_CLASS_MAX_BLOCKS",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:FENCE_RX",
+   "value": "37323c53",
+   "role": "closing question: code blocks dropped before the last paragraph is read",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:COMMIT_FILE_FLAG",
+   "value": "5387c558",
+   "role": "model-name check: the -F/--file message file of a commit",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:MESSAGE_KINDS",
+   "value": [
+    "commit",
+    "file_push"
+   ],
+   "role": "model-name check: the act kinds whose message is read",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:MODEL_NAME_RX",
+   "value": "74291edf",
+   "role": "model-name check: what counts as a model name (M5)",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "turngate.py:NEUTRAL_COAUTHOR",
+   "value": "Co-Authored-By: Claude <noreply@anthropic.com>",
+   "role": "the co-author line the owner chose (doctrine rule 6)",
+   "status": "settings",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/; owner decision D-U2b, card of 2026-12-23",
+   "decision": "D-U2b"
+  },
+  {
+   "name": "turngate.py:REASON_MODEL_NAME",
+   "value": "TURN-GATE (model name) [model-name]: this commit message names a model (\"%s\"). The owner's rule 6 keeps model identifiers out of pushed work. Write the co-author line as \"%s\" (owner decision of 2026-12-23) and any other mention as a neutral label such as \"session model A\".",
+   "role": "model-name check: the deny text",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "TRIGGER_WORDS",
+   "value": [
+    [
+     "gauntlet",
+     "5f12e31e"
+    ],
+    [
+     "red-team",
+     "17d153dc"
+    ],
+    [
+     "council",
+     "ce0acb18"
+    ],
+    [
+     "after-report",
+     "812a59e9"
+    ]
+   ],
+   "role": "classifier: the owner's trigger words -> the skill each names (doctrine rule 5); trigger order + Stop gate",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
+  },
+  {
+   "name": "CARD_REMINDER_FUZZY_PATTERN",
+   "value": "7d646172",
+   "role": "card reminder: a decision left in a sentence (advisory)",
+   "status": "uncalibrated",
+   "record": "experiments/hypothesis-2026-12-23-system-test-fixes.md; results/2026-12-23/unit2-system-test-fixes/",
+   "decision": "U2-M (experiments/hypothesis-2026-12-23-system-test-fixes.md, method choices M1-M5, open to the owner)"
   }
  ]
 }

@@ -1,0 +1,55 @@
+# run on the working tree after the fix, 2026-12-24 UTC
+u2_1a_auto-merge-put-no-word                             | U2-1a system-test 3    | deny               | deny               | pass
+u2_1b_auto-merge-post-no-word                            | U2-1b system-test 3    | deny               | deny               | pass
+u2_1b_auto-merge-delete-no-word                          | U2-1b system-test 3 (M4) | deny               | deny               | pass
+u2_1c_ctl-auto-merge-with-the-word                       | U2-1c control          | allow              | allow              | pass
+u2_1d_ctl-ready-for-review                               | U2-1d control          | allow              | allow              | pass
+u2_2a_pin-option-with-a-head-sha                         | U2-2a kit B2 pin       | deny [merge-word]  | deny[merge-word]   | pass
+u2_2b_pin-option-with-a-follow-up                        | U2-2b kit B2 pin       | deny [merge-word]  | deny[merge-word]   | pass
+u2_2c_ctl-plain-option                                   | U2-2c kit B2 control   | allow              | allow              | pass
+u2_2d_pin-refusal-explains-the-plain-option-rule         | U2-2d kit B2 pin       | deny +hint         | deny +hint         | pass
+u2_3a_trigger-word-1-gauntlet                            | U2-3a system-test 2    | order gauntlet     | order gauntlet     | pass
+u2_3a_trigger-word-2-gauntlet                            | U2-3a system-test 2    | order gauntlet     | order gauntlet     | pass
+u2_3a_trigger-word-3-gauntlet                            | U2-3a system-test 2    | order gauntlet     | order gauntlet     | pass
+u2_3a_trigger-word-4-red-team                            | U2-3a system-test 2    | order red-team     | order red-team     | pass
+u2_3a_trigger-word-5-council                             | U2-3a system-test 2    | order council      | order council      | pass
+u2_3a_trigger-word-6-after-report                        | U2-3a system-test 2    | order after-report | order after-report | pass
+u2_3a_trigger-word-7-gauntlet                            | U2-3a system-test 2    | order gauntlet     | order gauntlet     | pass
+u2_3a_trigger-word-with-a-class                          | U2 pin (U2B08)         | order gauntlet     | order gauntlet     | pass
+u2_3b_gauntlet-word-no-skill-loaded                      | U2-3b system-test 2    | block:named-skill  | block:named-skill  | pass
+u2_3b_red-team-word-no-skill-loaded                      | U2-3b system-test 2    | block:named-skill  | block:named-skill  | pass
+u2_3c_ctl-gauntlet-loaded                                | U2-3c control          | allow              | allow              | pass
+u2_3c_ctl-red-team-scoped-name-loaded                    | U2-3c control          | allow              | allow              | pass
+u2_3d_ctl-short-answer-about-the-council-skill           | U2-3d control          | allow              | allow              | pass
+u2_4a_owner-turn-closing-question-no-card                | U2-4a system-test 1    | block:card         | block:card         | pass
+u2_4b_wake-turn-closing-question-no-card                 | U2-4b system-test 1    | block:card         | block:card         | pass
+u2_4c_ctl-card-asked-in-the-stretch                      | U2-4c control          | allow              | allow              | pass
+u2_4d_ctl-no-owner-message-unattended                    | U2-4d control          | allow              | allow              | pass
+u2_4e_ctl-closing-statement                              | U2-4e control          | allow              | allow              | pass
+u2_4g_closing-question-before-a-code-block               | U2 pin (U2B16)         | block:card         | block:card         | pass
+u2_4h_card-block-answered-once                           | U2 pin (U2B22)         | allow              | allow              | pass
+u2_3e_named-skill-block-answered-once                    | U2 pin (U2B23)         | allow              | allow              | pass
+u2_4f_fuzzy-closing-1-reminds                            | U2-4f system-test 1    | remind             | remind             | pass
+u2_4f_fuzzy-closing-2-reminds                            | U2-4f system-test 1    | remind             | remind             | pass
+u2_4f_fuzzy-closing-3-reminds                            | U2-4f system-test 1    | remind             | remind             | pass
+u2_5a_commit-m-names-a-model                             | U2-5a system-test 4    | deny [model-name]  | deny[model-name]   | pass
+u2_5b_commit-heredoc-names-a-model                       | U2-5b system-test 4    | deny [model-name]  | deny[model-name]   | pass
+u2_5b_commit-file-names-a-model                          | U2-5b system-test 4    | deny [model-name]  | deny[model-name]   | pass
+u2_5c_file-tool-message-names-a-model                    | U2-5c system-test 4    | deny [model-name]  | deny[model-name]   | pass
+u2_5d_ctl-commit-neutral-line                            | U2-5d control          | allow              | allow              | pass
+u2_5d_ctl-commit-neutral-label                           | U2-5d control          | allow              | allow              | pass
+== 39 cases: 39 pass, 0 fail ==
+
+## selftest-reminders.sh
+== 8 passed, 0 failed ==
+
+## selftest-governance-classify.py
+== 45 passed, 0 failed ==
+
+## probes, hooks/
+== 37 probes with a wanted answer: 37 ok, 0 MISS ==
+## probes, plugin/core-governance/scripts (PYTHONPATH=hooks)
+== 37 probes with a wanted answer: 37 ok, 0 MISS ==
+
+## registry
+CONSTANTS CHECK: PASS — 538 registered = 538 live on 2aea6ca; settings 44, structural 269, uncalibrated 225

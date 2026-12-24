@@ -4049,6 +4049,8 @@ def _u2_3a(prompt, skill_name):
 for _i, (_p, _s) in enumerate(U2_WORDS):
     case("u2_3a_trigger-word-%d-%s" % (_i + 1, _s), "U2-3a system-test 2", "order %s" % _s, _u2_3a(_p, _s))
 
+case("u2_3a_trigger-word-with-a-class", "U2 pin (U2B08)", "order gauntlet",
+     _u2_3a("Build the weekly deck, then run the gauntlet on it", "gauntlet"))
 U2_WORK = flat(say("Reading."), bash("ls", "a b"), say("Here is the full result. " * 40))
 S("u2_3b_gauntlet-word-no-skill-loaded", "U2-3b system-test 2", "block:named-skill",
   flat(owner("GAUNTLET the title odds"), U2_WORK))
@@ -4075,6 +4077,18 @@ S("u2_4d_ctl-no-owner-message-unattended", "U2-4d control", "allow",
   flat(wake(), bash("ls", "a"), say("Nothing changed.\n\n" + U2_ASK)))
 S("u2_4e_ctl-closing-statement", "U2-4e control", "allow",
   flat(owner("Continue"), bash("ls", "a"), say("PR 39 is clean. Nothing more runs until you say so.")))
+
+
+# pins added after the fix, for breaks U2B16, U2B22 and U2B23 of selftest-mutations.py (not pre-registered)
+S("u2_4g_closing-question-before-a-code-block", "U2 pin (U2B16)", "block:card",
+  flat(owner("Continue"), bash("ls", "a"), say("Ready.\n\n" + U2_ASK + "\n\n```bash\nls\n```")))
+U2_CARD_REASON = "GOV-ENFORCE: DECISION-CARD. Your closing text asks the owner a question"
+S("u2_4h_card-block-answered-once", "U2 pin (U2B22)", "allow",
+  flat(owner("Continue"), bash("ls", "a"), say("Ready.\n\n" + U2_ASK), blocked_stop(U2_CARD_REASON),
+       say("Ready.\n\n" + U2_ASK)), active=True)
+U2_NAMED_REASON = "GOV-ENFORCE: the owner's message names a skill (gauntlet) and you finished WITHOUT loading it."
+S("u2_3e_named-skill-block-answered-once", "U2 pin (U2B23)", "allow",
+  flat(owner("GAUNTLET the title odds"), U2_WORK, blocked_stop(U2_NAMED_REASON), say("Here it is. " * 40)), active=True)
 
 
 def _u2_4f(closing):
