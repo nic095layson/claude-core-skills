@@ -119,6 +119,9 @@ def live_values():
     trg = open(os.path.join(HOOKS, "governance-trigger.py"), encoding="utf-8").read()
     m = re.search(r'line = re\.compile\(r"(.*?)", re\.M\)', trg)
     out["CARD_REMINDER_LIST_PATTERN"] = _h(m.group(1)) if m else None
+    # --- 2026-12-23: the system test's fixes (Unit 2) ---
+    out["TRIGGER_WORDS"] = [[name, _h(rx.pattern)] for name, rx in govclass.TRIGGER_WORDS]
+    out["CARD_REMINDER_FUZZY_PATTERN"] = _h(govclass.CARD_FUZZY_RX.pattern)
     return out
 
 

@@ -1,0 +1,7 @@
+# Repository-level predictions, 2026-12-14
+## tree 1ce99d5, --today 2026-11-12
+old: STALE RULES: 20 older than 60 days, 12 newer, 12 undated (as of 2026-11-12)
+new: STALE RULES: 16 rules (25 marker lines) older than 60 days, 17 newer, 2 undated (as of 2026-11-12)
+## tree 33b26ea (this branch's skills and instructions are unchanged from it), --today 2026-12-14
+old: STALE RULES: 22 older than 60 days, 10 newer, 12 undated (as of 2026-12-14)
+new: STALE RULES: 20 rules (29 marker lines) older than 60 days, 13 newer, 2 undated (as of 2026-12-14)

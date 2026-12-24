@@ -90,6 +90,31 @@ def cue(prompt: str) -> bool:
     return not ACK_RX.match(p)
 
 
+# The owner's trigger words (doctrine rule 5; system test 2026-12-23, finding 2): a word that names a skill is an
+# order to load that skill, whatever the classes above say. Case-blind, whole words. `council` is the council
+# skill's own keyword. Any match is an order (the owner's GAUNTLET rule: "the word overrides your own read").
+TRIGGER_WORDS = (
+    ("gauntlet", re.compile(r"\bgauntlet\b", re.I)),
+    ("red-team", re.compile(r"\bred[- ]?team\b", re.I)),
+    ("council", re.compile(r"\bcouncil\b", re.I)),
+    ("after-report", re.compile(r"\bafter[- ]report\b", re.I)),
+)
+
+
+# A decision left in a sentence, not asked on a card (system test 2026-12-23, finding 1, M3): the prompt hook's card
+# reminder fires on these after the turn that wrote them. The Stop gate blocks only a closing question.
+CARD_FUZZY_RX = re.compile(r"\b(?:is (?:still )?your call|your call\b|waiting (?:only )?(?:for|on) your "
+                           r"(?:word|go|call|decision)|say the word|say [\"'\u201c].{1,80}[\"'\u201d] and i'?ll)", re.I)
+
+
+def named_skills(prompt: str):
+    """The skills the owner's trigger words name in a prompt, in TRIGGER_WORDS order. A harness text names none."""
+    p = (prompt or "").strip()
+    if not p or harness_lead(p):
+        return []
+    return [name for name, rx in TRIGGER_WORDS if rx.search(p)]
+
+
 def classify(prompt: str):
     """Return the list of matched class names, in a stable order.
 

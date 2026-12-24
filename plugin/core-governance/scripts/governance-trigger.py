@@ -22,6 +22,11 @@ try:
 except Exception:  # older classifier without the cue tier
     def cue(_):
         return False
+try:
+    from govclass import named_skills
+except Exception:  # older classifier without the trigger words
+    def named_skills(_):
+        return []
 
 MESSAGES = {
     "dispute": (
@@ -66,9 +71,12 @@ def card_reminder():
         if any(kind == "tool" and b.get("name") == "AskUserQuestion" for kind, b in seg):
             return ""
         line = re.compile(r"^\s*(\d+[.)]|[-*•])\s.*\(Recommended\)", re.M)
-        if any(kind == "text" and line.search(p) for kind, p in seg):
+        # A decision left in a sentence (system test 2026-12-23, finding 1, M3): the Stop gate blocks a closing
+        # question; these fuzzier phrasings get this reminder instead.
+        from govclass import CARD_FUZZY_RX as fuzzy
+        if any(kind == "text" and (line.search(p) or fuzzy.search(p)) for kind, p in seg):
             return ("Decision-cards reminder (owner rule 4, advisory): your previous reply posed a decision as a "
-                    "'(Recommended)' text list without a clickable card. If that decision is still open and the "
+                    "'(Recommended)' text list, or left it in a sentence, without a clickable card. If that decision is still open and the "
                     "owner's message does not settle it, put the decision as a clickable card (AskUserQuestion), "
                     "default first as (Recommended). A default is not an exemption. Ignore this in an unattended "
                     "scheduled run, where nobody can click.")
@@ -88,7 +96,18 @@ def emit(parts):
     sys.exit(0)
 
 
+NAMED = named_skills(prompt)
+NAMED_ORDER = ""
+if NAMED:
+    _names = " and ".join(NAMED)
+    NAMED_ORDER = (
+        "Governance auto-trigger (owner rule 5, a skill the owner names is used): the owner's message names the %s "
+        "skill. Load %s with the Skill tool BEFORE you answer and follow it, or say in one line why another skill fits "
+        "better and load that one. The Stop gate checks for the load." % (_names, _names))
+
 classes = classify(prompt)
+if not classes and NAMED:
+    emit([NAMED_ORDER, CARD])
 if not classes:
     # The advisory cue tier (2026-10-19, D-SV-3 option c): the patterns catch 14/36 governed owner
     # prompts on the sealed set, so prompts they miss get one advisory line. Never enforced.
@@ -99,7 +118,7 @@ if not classes:
         "could widen. A trivial or conversational message: answer directly, no ceremony.") if cue(prompt) else "",
         CARD])
 
-parts = []
+parts = [NAMED_ORDER] if NAMED else []
 if "dispute" in classes:
     parts.append(MESSAGES["dispute"])
 else:

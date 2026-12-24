@@ -41,8 +41,9 @@ class CorrectionsRate(unittest.TestCase):
         j = json.loads(r.stdout)
         self.assertEqual(j["rows"], 6)
         self.assertEqual(j["unparsed"], 1)                       # the malformed row is counted, never dropped
-        self.assertEqual(j["weeks"]["2026-W46"], {"total": 5, "owner_caught": 2, "session_caught": 3})
-        self.assertEqual(j["weeks"]["2026-W47"], {"total": 1, "owner_caught": 0, "session_caught": 1})
+        # rewritten 2026-12-14 (Unit 1, D-U1a): five-column rows are now also counted as inferred
+        self.assertEqual(j["weeks"]["2026-W46"], {"total": 5, "owner_caught": 2, "session_caught": 3, "auditor_caught": 0, "inferred": 5})
+        self.assertEqual(j["weeks"]["2026-W47"], {"total": 1, "owner_caught": 0, "session_caught": 1, "auditor_caught": 0, "inferred": 1})
 
     def test_missing_or_empty_log_is_zero_not_an_error(self):
         for p in ("/nonexistent/corrections-log.md", self.log("# Corrections log\n")):
@@ -56,7 +57,8 @@ class CorrectionsRate(unittest.TestCase):
 
     def test_a_pipe_inside_a_cell_does_not_shift_who_caught_it(self):
         # refutation pass 2026-11-12: `a | b` in the second cell moved "The owner saw it" out of column 4
-        p = self.log("| Date | a | b | c | d |\n|---|---|---|---|---|\n| 2026-11-12 | used `a | b` here | x | The owner saw it | y |\n")
+        # header rewritten 2026-12-14 (Unit 1, OS-5): cells are read by header name, so the header must name them
+        p = self.log(OLD_HEAD + "| 2026-11-12 | used `a | b` here | x | The owner saw it | y |\n")
         j = json.loads(run("python3", self.S, p, "--json").stdout)
         self.assertEqual(j["weeks"]["2026-W46"]["owner_caught"], 1)
 
@@ -75,7 +77,8 @@ class StaleRules(unittest.TestCase):
 
     def test_old_marker_listed_fresh_marker_not(self):
         today = datetime.date(2026, 11, 12)
-        d = self.tree("- Authored 2026-08-03; UNMEASURED — candidate.\n- Reworded %s and is **UNMEASURED**.\n- Measured 2026-07-11, 4/4.\n" % today)
+        # blank lines added 2026-12-14 (Unit 1, D-U1b): one paragraph is one rule, so three rules need three paragraphs
+        d = self.tree("- Authored 2026-08-03; UNMEASURED — candidate.\n\n- Reworded %s and is **UNMEASURED**.\n\n- Measured 2026-07-11, 4/4.\n" % today)
         r = run("python3", self.S, "--root", d, "--today", str(today), "--json")
         self.assertEqual(r.returncode, 0, r.stderr)
         j = json.loads(r.stdout)
@@ -90,7 +93,141 @@ class StaleRules(unittest.TestCase):
     def test_runs_on_this_repository(self):
         r = run("python3", self.S, "--root", REPO, "--today", "2026-11-12")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertRegex(r.stdout, r"STALE RULES: \d+ older than 60 days")
+        self.assertRegex(r.stdout, r"STALE RULES: \d+ rules \(\d+ marker lines\) older than 60 days")  # 2026-12-14, OS-1
+
+
+def _tmpfile(case, text, suffix=".md"):
+    fd, p = tempfile.mkstemp(suffix=suffix)
+    os.write(fd, text.encode()); os.close(fd)
+    case.addCleanup(os.unlink, p)
+    return p
+
+
+OLD_HEAD = "| Date | What was said | What the records showed | How it was caught | The check that prevents it |\n|---|---|---|---|---|\n"
+NEW_HEAD = ("| Date | What was said | What the records showed | How it was caught | The check that prevents it | Caught by |\n"
+            "|---|---|---|---|---|---|\n")
+
+
+class Unit1CorrectionsRate(unittest.TestCase):
+    """Second gate-fix PR, Unit 1 (experiments/hypothesis-2026-12-14-outcome-scripts.md): OS-4, OS-5, OS-7, OS-8, CA-3."""
+    S = os.path.join(HERE, "corrections_rate.py")
+
+    def rate(self, text):
+        r = run("python3", self.S, _tmpfile(self, text), "--json")
+        return r, (json.loads(r.stdout) if r.returncode == 0 else None)
+
+    def test_U1_4a_unreadable_log_is_an_error_not_a_clean_zero(self):          # OS-8
+        r = run("python3", self.S, _tmpfile(self, "# Corrections log\n\nSome prose, no table at all.\n"), "--json")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("no table", (r.stdout + r.stderr).lower())
+
+    def test_U1_4c_template_is_still_zero_rows_exit_0(self):                     # M1, unchanged
+        r = run("python3", self.S, os.path.join(HERE, "..", "corrections-log.template.md"), "--json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(r.stdout)["rows"], 0)
+
+    def test_U1_5_blank_or_hyphen_date_rows_are_counted_unparsed(self):         # OS-4
+        r, j = self.rate(OLD_HEAD + "|  | A | B | The owner | c |\n| - | A | B | The run | c |\n| 2026-11-12 | A | B | The run | c |\n")
+        self.assertEqual((j["rows"], j["unparsed"]), (1, 2))
+
+    def test_U1_6_stray_pipe_in_cell_4_or_5_is_unparsed_not_guessed(self):      # OS-5, CA-3
+        r, j = self.rate(OLD_HEAD +
+                         "| 2026-11-12 | A | B | The owner | saw it | c |\n"        # pipe in cell 4
+                         "| 2026-11-12 | A | B | The owner saw it | c | d |\n")    # pipe in cell 5
+        self.assertEqual((j["rows"], j["unparsed"]), (0, 2))
+
+    def test_U1_6b_an_added_column_does_not_move_who_caught_it(self):            # OS-5
+        head = "| Date | What was said | What the records showed | How it was caught | The check that prevents it | Note |\n|---|---|---|---|---|---|\n"
+        r, j = self.rate(head + "| 2026-11-12 | A | B | The owner saw it | c | an owner note |\n"
+                                "| 2026-11-12 | A | B | The run | c | an owner note |\n")
+        self.assertEqual(j["weeks"]["2026-W46"]["owner_caught"], 1)
+
+    def test_U1_6c_backticked_and_escaped_pipes_are_text(self):                  # M2
+        r, j = self.rate(OLD_HEAD + "| 2026-11-12 | `a | b` | x \\| y | The owner saw it | c |\n")
+        self.assertEqual((j["rows"], j["unparsed"], j["weeks"]["2026-W46"]["owner_caught"]), (1, 0, 1))
+
+    def test_U1_7_cut_short_dated_row_is_unparsed_not_session_caught(self):      # CA-3
+        r, j = self.rate(OLD_HEAD + "| 2026-11-12 | A | B |\n")
+        self.assertEqual((j["rows"], j["unparsed"]), (0, 1))
+
+    def test_U1_8_caught_by_column_splits_three_ways_old_rows_inferred(self):    # OS-7, decision D-U1a
+        text = (OLD_HEAD + "| 2026-11-10 | A | B | The owner's screenshot | c |\n"
+                           "| 2026-11-10 | A | B | Run at the owner's request | c |\n\n" +
+                NEW_HEAD + "| 2026-11-11 | A | B | x | c | owner |\n"
+                           "| 2026-11-11 | A | B | x | c | session |\n"
+                           "| 2026-11-11 | A | B | x | c | outside auditor |\n"
+                           "| 2026-11-11 | A | B | x | c | the owner, probably |\n")
+        r, j = self.rate(text)
+        self.assertEqual((j["rows"], j["unparsed"]), (5, 1))
+        self.assertEqual(j["weeks"]["2026-W46"],
+                         {"total": 5, "owner_caught": 3, "session_caught": 1, "auditor_caught": 1, "inferred": 2})
+
+
+class Unit1StaleRules(unittest.TestCase):
+    """Second gate-fix PR, Unit 1: OS-1, OS-2, OS-6, OS-8, CA-5, CB-4 (decision D-U1b: one paragraph = one rule)."""
+    S = os.path.join(HERE, "stale_rules.py")
+
+    def stale(self, body, today="2026-12-14"):
+        d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, ".claude", "skills", "x"))
+        open(os.path.join(d, ".claude", "skills", "x", "SKILL.md"), "w").write(body)
+        r = run("python3", self.S, "--root", d, "--today", today, "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r, json.loads(r.stdout)
+
+    def test_U1_1_one_paragraph_is_one_rule(self):                               # OS-1, CB-4
+        body = ("Authored 2026-08-03.\n- one UNMEASURED\n- two UNMEASURED\n- three UNMEASURED\n\n"
+                "Second, 2026-08-03, UNMEASURED.\n")
+        r, j = self.stale(body)
+        self.assertEqual((len(j["stale"]), j["marker_lines"]), (2, 4))
+        self.assertEqual(sorted(x["marker_lines"] for x in j["stale"]), [1, 3])
+
+    def test_U1_1b_text_line_names_both_counts(self):                            # OS-1, CB-4
+        d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, ".claude", "skills", "x"))
+        open(os.path.join(d, ".claude", "skills", "x", "SKILL.md"), "w").write(
+            "Authored 2026-08-03.\n- one UNMEASURED\n- two UNMEASURED\n")
+        r = run("python3", self.S, "--root", d, "--today", "2026-12-14")
+        self.assertRegex(r.stdout, r"STALE RULES: 1 rules? \(2 marker lines\) older than 60 days")
+
+    def test_U1_2_date_far_above_in_the_paragraph(self):                          # OS-2
+        body = "**Appended 2026-08-01** — a\nb\nc\nd\ne\nStatus: **UNMEASURED**.\n"
+        r, j = self.stale(body)
+        self.assertEqual([x["date"] for x in j["stale"]], ["2026-08-01"])
+        self.assertEqual(j["undated"], 0)
+
+    def test_U1_2b_date_on_the_line_below(self):                                  # OS-2
+        body = "Nothing deleted. Status: **UNMEASURED** —\n`experiments/hypothesis-2026-08-11-x.md`.\n"
+        r, j = self.stale(body)
+        self.assertEqual([x["date"] for x in j["stale"]], ["2026-08-11"])
+
+    def test_U1_3_the_paragraphs_first_date_wins(self):                           # OS-6
+        body = "**Appended 2026-10-13** — INC-2026-10-13-01.\nStatus: **UNMEASURED** — `experiments/hypothesis-2026-08-11-x.md`.\n"
+        r, j = self.stale(body)
+        self.assertEqual([x["date"] for x in j["stale"]], ["2026-10-13"])
+
+    def test_U1_4b_a_root_with_no_files_is_an_error(self):                        # OS-8
+        r = run("python3", self.S, "--root", tempfile.mkdtemp(), "--today", "2026-12-14", "--json")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("no files", (r.stdout + r.stderr).lower())
+
+    def test_U1_9_pins_from_the_mutation_run(self):                               # OS-3: S01, S05, S08, S11, S14 survived
+        d = tempfile.mkdtemp(); os.makedirs(os.path.join(d, ".claude", "skills", "x")); os.makedirs(os.path.join(d, "instructions"))
+        with open(os.path.join(d, ".claude", "skills", "x", "SKILL.md"), "w") as f:
+            f.write("Title.\n\nWritten 2026-10-15, a *candidate* idea.\n\nWritten 2026-08-01.\nStatus: UNMEASURED.\n")
+        with open(os.path.join(d, "instructions", "block.md"), "w") as f:
+            f.write("Written 2026-09-01. UNMEASURED.\n")
+        r = run("python3", self.S, "--root", d, "--today", "2026-12-14", "--json")
+        j = json.loads(r.stdout)
+        # 2026-10-15 is exactly 60 days before 2026-12-14: not stale (S05); *candidate* is still a marker (S01)
+        self.assertEqual(j["fresh"], 1)
+        self.assertEqual([(x["file"], x["line"], x["date"]) for x in j["stale"]],      # oldest first (S08), line from 1 (S11)
+                         [(os.path.join(".claude", "skills", "x", "SKILL.md"), 6, "2026-08-01"),
+                          (os.path.join("instructions", "block.md"), 1, "2026-09-01")])    # instructions scanned (S14)
+
+    def test_U1_10_the_description_says_what_is_counted(self):                    # CA-5
+        doc = open(self.S, encoding="utf-8").read().split('"""')[1]
+        self.assertIn("paragraph", doc)
+        self.assertIn("first date", doc)
+        self.assertIn("paragraph", open(os.path.join(HERE, "weekly_review.sh"), encoding="utf-8").read())
 
 
 class WeeklyReview(unittest.TestCase):

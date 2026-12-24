@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""PreToolUse turn gates: the merge gate and the plan-shown advisory.
+"""PreToolUse turn gates: the merge gate, the model-name check and the plan-shown advisory.
+
+Model-name check (2026-12-23). A commit, or a GitHub file tool's commit, whose message names a model is denied; the
+reason gives the owner's neutral co-author line (turngate.NEUTRAL_COAUTHOR). A message it cannot read passes.
 
 Merge gate. A call that merges a pull request, switches auto-merge on, or pushes to a default branch is denied
 unless the owner's word for THAT pull request (or that branch) stands in the current window: a click on a card
@@ -132,6 +135,9 @@ def judge(turngate, data, name, inp):
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
     acts, _parsed = turngate.classify_call(name, inp, cwd)
     _state["gated"] = any(a.kind in turngate.MERGE_GATED_KINDS for a in acts)
+    named = turngate.model_name_in_message(name, inp, cwd, acts)     # system test 2026-12-23, finding 4
+    if named:
+        return deny(turngate.REASON_MODEL_NAME % (named, turngate.NEUTRAL_COAUTHOR))
     looked_at = turngate.WRITE_KINDS + turngate.MERGE_GATED_KINDS
     if not any(a.kind in looked_at or a.note == turngate.NOTE_BRANCH_UNKNOWN for a in acts):
         return None                         # nothing these gates look at: the record is not read

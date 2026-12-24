@@ -59,6 +59,10 @@ HOOK_FEEDBACK_LEAD = "Stop hook feedback"
 RESTART_LEAD = "This session's worker process was restarted"
 OUR_BLOCK_MARK = "GOV-ENFORCE"                 # in every block reason of governance-enforce.py
 F1_BLOCK_MARK = "outward action"               # in its outward-action reason only
+NAMED_SKILL_BLOCK_MARK = "names a skill"       # in its trigger-word reason only (2026-12-23, system test finding 2)
+CARD_BLOCK_MARK = "DECISION-CARD"              # in its closing-question reason only (2026-12-23, system test finding 1)
+NAMED_SKILL_MAX_BLOCKS = 1                     # blocks of the trigger-word rule in one stretch
+CARD_MAX_BLOCKS = 1                            # blocks of the closing-question rule in one stretch
 RECEIPT_BLOCK_MARK = "Receipt law"             # in the receipt gate's reason (counted for it by `span`)
 HARNESS_MARKERS = WAKE_LEADS + ECHO_LEADS + COMMAND_LEADS      # the one list of what a harness text starts with
 
@@ -364,7 +368,7 @@ GITHUB_ENTERPRISE_API = "/api/v3/"
 API_HOST_PREFIX = re.compile(r"^https?://[^/]+/")
 API_V3_PREFIX = re.compile(r"^api/v3/")
 API_REPO_PATH = re.compile(r"repos/([^/]+)/([^/]+)/(.*)$")
-API_MERGE_PATH = re.compile(r"pulls/(\d+)/merge$")
+API_MERGE_PATH = re.compile(r"pulls/(\d+)/(?:merge|ccr/auto_merge)$")   # ccr/auto_merge: system test 2026-12-23, finding 3 (D3)
 API_MERGES_PATH = "merges"
 API_REFS_PATH = re.compile(r"git/refs(?:/heads/(.+))?$")
 API_CONTENTS_PREFIX = "contents/"
@@ -452,14 +456,14 @@ SHELL_HEREDOC_SUBST = re.compile(r"\$\(((?:[^()]|\([^()]*\))*)\)")
 # -- a shell text the parser cannot read: crude screens, scanned word by word (linear in the length of the text)
 FALLBACK_SPLIT = re.compile(r"[\n|;&]")        # where one command ends, crudely
 FALLBACK_WORD = re.compile(r"\w+")
-FALLBACK_MERGE_TEXT = re.compile(r"/pulls/\d+/merge\b|mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|"
+FALLBACK_MERGE_TEXT = re.compile(r"/pulls/\d+/(?:merge|ccr/auto_merge)\b|mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|"
                                  r"merge_pull_request|enable_pr_auto_merge")
 FALLBACK_MERGE_WORDS = (("gh", "pr", "merge"),)                    # the words of one command, in this order
 FALLBACK_OUTWARD_WORDS = (("git", "commit"), ("git", "push"), ("gh", "pr", "create"), ("gh", "pr", "merge"),
                           ("gh", "pr", "edit"))
 FALLBACK_PUSH_EVERY = ("all", "mirror", "branches")          # `git push --all` and its like: every branch
 FALLBACK_PUSH_WORDS = tuple(("git", "push", b) for b in DEFAULT_BRANCHES + FALLBACK_PUSH_EVERY)    # D5
-FALLBACK_MERGE_NUMBER = re.compile(r"\bmerge\s+#?(\d+)\b|/pulls/(\d+)/merge")
+FALLBACK_MERGE_NUMBER = re.compile(r"\bmerge\s+#?(\d+)\b|/pulls/(\d+)/(?:merge|ccr/auto_merge)")
 
 # -- was the act taken: a call was denied when its result row carries a denial flag, or when its result is an
 # error whose text STARTS with one of these leads. What a result that is not an error says decides nothing: a
@@ -516,7 +520,9 @@ REASON_MERGE_WORD = ("the owner has not ordered the merge of PR #%d in this turn
                      "condition, a report, a question, more words after the order) and any message typed while you "
                      "work that is not itself such an order do not count. The word covers only the pull requests "
                      "named and ends when you stop. Ask with a card whose merge option names #%d, and merge only on "
-                     "that answer.")
+                     "that answer. Write that option as a plain order, \"Merge #%d\" or \"Merge #%d (Recommended)\": "
+                     "any other words in it (a head sha, \"then re-pin\", a condition) make the click read as a hold, "
+                     "so put them in the option's description (kit red-team 2026-12-18 B2, ported 2026-12-23).")
 REASON_BARE_NUMBER = ("the owner's word for #%d names no repository, and it was already used in this turn for #%d of "
                       "another repository (%s), so it does not cover this call (%s). A word that names only a number is "
                       "good for one repository. Ask the owner with a card that names the repository (owner/repo#%d), "
@@ -2756,7 +2762,7 @@ def merge_decision(model, acts, agent_id=None, call_id=None):
                 return _deny("target-unknown", REASON_TARGET_UNKNOWN % (a.note or a.route))
             covering = [g for g in word["prs"] if _same_pr(g, (a.repo, a.pr))]
             if not covering:
-                return _deny("merge-word", REASON_MERGE_WORD % (a.pr, a.pr, a.pr, a.pr))
+                return _deny("merge-word", REASON_MERGE_WORD % ((a.pr,) * 6))
             if BARE_NUMBER_ONE_REPOSITORY and all(g[0] is None for g in covering):
                 other = [r for r in model.merges_made(a.pr, call_id) if not _same_repository(r, a.repo)]
                 if other:                           # the word for a bare #n was used in another repository (AM-7)
@@ -2772,8 +2778,76 @@ def _own_f1_block(reason):
 
 
 def own_prompt_class_block(reason):
-    """A block reason of governance-enforce.py that is not its outward-action reason."""
-    return OUR_BLOCK_MARK in reason and F1_BLOCK_MARK not in reason
+    """A block reason of governance-enforce.py that is not its outward-action, trigger-word or closing-question
+    reason."""
+    return (OUR_BLOCK_MARK in reason and F1_BLOCK_MARK not in reason and NAMED_SKILL_BLOCK_MARK not in reason
+            and CARD_BLOCK_MARK not in reason)
+
+
+def own_named_skill_block(reason):
+    return OUR_BLOCK_MARK in reason and NAMED_SKILL_BLOCK_MARK in reason
+
+
+def own_card_block(reason):
+    return OUR_BLOCK_MARK in reason and CARD_BLOCK_MARK in reason
+
+
+# Model names in commit messages (system test 2026-12-23, finding 4; owner decision D-U2b; doctrine rule 6). The
+# line the owner chose instead is NEUTRAL_COAUTHOR. A message the gate cannot read (a file it cannot open, a body
+# built at run time) passes: a stated limit.
+MODEL_NAME_RX = re.compile(r"\b(?:claude[ -](?:opus|sonnet|haiku|fable)\b|(?:opus|sonnet|haiku|fable)[ -]?\d"
+                           r"|claude-(?:opus|sonnet|haiku|fable)-\d)", re.I)
+NEUTRAL_COAUTHOR = "Co-Authored-By: Claude <noreply@anthropic.com>"
+COMMIT_FILE_FLAG = re.compile(r"(?:^|\s)(?:-F|--file)(?:=|\s+)(['\"]?)([^\s'\"]+)\1")
+MESSAGE_KINDS = ("commit", "file_push")
+REASON_MODEL_NAME = ("TURN-GATE (model name) [model-name]: this commit message names a model (\"%s\"). The owner's "
+                     "rule 6 keeps model identifiers out of pushed work. Write the co-author line as \"%s\" (owner "
+                     "decision of 2026-12-23) and any other mention as a neutral label such as \"session model A\".")
+
+
+def model_name_in_message(name, inp, cwd, acts):
+    """The model name a commit's message names, or None: the command text (-m, a heredoc), the file -F names, or
+    the `message` of a GitHub file tool."""
+    if not any(a.kind in MESSAGE_KINDS for a in acts) or not isinstance(inp, dict):
+        return None
+    texts = []
+    if isinstance(inp.get("message"), str):
+        texts.append(inp["message"])
+    command = inp.get("command")
+    if isinstance(command, str):
+        texts.append(command)
+        for m in COMMIT_FILE_FLAG.finditer(command):
+            path = m.group(2)
+            if path == "-":
+                continue
+            if not os.path.isabs(path) and isinstance(cwd, str):
+                path = os.path.join(cwd, path)
+            try:
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    texts.append(fh.read(65536))
+            except Exception:
+                pass
+    for t in texts:
+        found = MODEL_NAME_RX.search(t)
+        if found:
+            return found.group(0)
+    return None
+
+
+FENCE_RX = re.compile(r"```.*?```", re.S)
+
+
+def closing_question(text):
+    """The last paragraph of a final answer when it ends with a question mark, else None (owner rule 4; system test
+    2026-12-23, finding 1). Code blocks are dropped first; markdown emphasis and closing brackets or quotes after
+    the mark are ignored."""
+    if not isinstance(text, str):
+        return None
+    paras = [p.strip() for p in re.split(r"\n\s*\n", FENCE_RX.sub("", text)) if p.strip()]
+    if not paras:
+        return None
+    last = paras[-1]
+    return last if last.rstrip("*_)\"' \t").endswith("?") else None
 
 
 def f1_decision(model, ledger=(), stop_hook_active=False):

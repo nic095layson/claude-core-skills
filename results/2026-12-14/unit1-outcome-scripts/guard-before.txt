@@ -1,0 +1,9 @@
+# guard_essentials.sh on 33b26ea, 2026-12-14, before any Unit 1 change. Only the last 6 lines were kept (the run was piped through tail -6).
+  ok    plugin: hooks.json wrapped in "hooks", every command via ${CLAUDE_PLUGIN_ROOT} and the defer wrapper
+  ok    plugin: defer wrapper present and executable
+  ok    plugin: wrapper self-test passes (yields only local + project-wired)
+  ok    plugin: claude plugin validate --strict passes
+  ok    marketplace: claude plugin validate --strict passes
+== RESULT: PASS ==
+
+[exited with code 0]
